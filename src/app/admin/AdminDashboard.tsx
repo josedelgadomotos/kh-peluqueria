@@ -1,185 +1,162 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { format, isSameDay, startOfDay } from 'date-fns';
-import { CalendarDays, Trash2, LogOut, Phone, Mail, Dog } from 'lucide-react';
-import { cn, formatTime, formatPrice } from '@/lib/utils';
-import { supabaseBrowser } from '@/lib/supabase/client';
+import Link from 'next/link';
+import { useMemo } from 'react';
+import { format, isToday, isFuture, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { CalendarDays, ListOrdered, PlusCircle, Globe, TrendingUp, Users, CheckCircle, Clock } from 'lucide-react';
+import { cn, formatPrice, formatTime } from '@/lib/utils';
+import { SERVICES } from '@/lib/services';
+import type { AdminBooking } from './types';
+import { STATUS_LABEL, STATUS_STYLE } from './types';
 
-export type AdminBooking = {
-  id: string;
-  service_name: string;
-  duration_min: number;
-  price_from: number;
-  start_at: string;
-  end_at: string;
-  customer_name: string;
-  customer_email: string;
-  customer_phone: string;
-  dog_name: string | null;
-  dog_breed: string | null;
-  notes: string | null;
-  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
-  created_at: string;
-};
+interface Props { bookings: AdminBooking[]; todayBookings: AdminBooking[]; }
 
-const STATUS_LABEL: Record<AdminBooking['status'], string> = {
-  pending: 'Pendiente',
-  confirmed: 'Confirmada',
-  completed: 'Completada',
-  cancelled: 'Cancelada'
-};
-const STATUS_COLOR: Record<AdminBooking['status'], string> = {
-  pending: 'bg-amber-100 text-amber-800',
-  confirmed: 'bg-emerald-100 text-emerald-800',
-  completed: 'bg-blue-100 text-blue-800',
-  cancelled: 'bg-zinc-200 text-zinc-600'
-};
+export function AdminDashboard({ bookings, todayBookings }: Props) {
+  const stats = useMemo(() => {
+    const pending   = bookings.filter(b => b.status === 'pending').length;
+    const completed = bookings.filter(b => b.status === 'completed').length;
+    const revenue   = bookings
+      .filter(b => b.status === 'confirmed' || b.status === 'completed')
+      .reduce((s, b) => s + Number(b.price_from), 0);
+    const clients   = new Set(bookings.map(b => b.customer_email)).size;
+    return { pending, completed, revenue, clients, today: todayBookings.length, total: bookings.length };
+  }, [bookings, todayBookings]);
 
-export function AdminDashboard({ initial }: { initial: AdminBooking[] }) {
-  const router = useRouter();
-  const [bookings, setBookings] = useState<AdminBooking[]>(initial);
-  const [selectedDay, setSelectedDay] = useState<Date>(startOfDay(new Date()));
+  const upcoming = useMemo(() =>
+    bookings
+      .filter(b => b.status !== 'cancelled' && isFuture(parseISO(b.start_at)))
+      .slice(0, 5),
+    [bookings]
+  );
 
-  const days = useMemo(() => {
-    const set = new Set<string>();
-    bookings.forEach((b) => set.add(format(new Date(b.start_at), 'yyyy-MM-dd')));
-    set.add(format(new Date(), 'yyyy-MM-dd'));
-    return Array.from(set).sort().map((s) => new Date(s));
+  const topServices = useMemo(() => {
+    const counts: Record<string, number> = {};
+    bookings.forEach(b => { counts[b.service_name] = (counts[b.service_name] || 0) + 1; });
+    const max = Math.max(...Object.values(counts), 1);
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => ({ name, count, pct: Math.round((count / max) * 100) }));
   }, [bookings]);
 
-  const dayBookings = bookings.filter((b) => isSameDay(new Date(b.start_at), selectedDay));
-
-  async function updateStatus(id: string, status: AdminBooking['status']) {
-    const prev = bookings;
-    setBookings(bookings.map((b) => (b.id === id ? { ...b, status } : b)));
-    const res = await fetch(`/api/bookings/${id}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ status })
-    });
-    if (!res.ok) setBookings(prev);
-  }
-
-  async function remove(id: string) {
-    if (!confirm('¿Eliminar la cita? Esta acción no se puede deshacer.')) return;
-    const prev = bookings;
-    setBookings(bookings.filter((b) => b.id !== id));
-    const res = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
-    if (!res.ok) setBookings(prev);
-  }
-
-  async function logout() {
-    await supabaseBrowser().auth.signOut();
-    router.push('/admin/login');
-    router.refresh();
-  }
-
-  const counters = useMemo(() => {
-    const today = startOfDay(new Date());
-    const todayCount = bookings.filter((b) => isSameDay(new Date(b.start_at), today)).length;
-    const pending = bookings.filter((b) => b.status === 'pending').length;
-    const upcoming = bookings.filter((b) => new Date(b.start_at) >= today && b.status !== 'cancelled').length;
-    return { todayCount, pending, upcoming };
-  }, [bookings]);
+  const kpis = [
+    { label: 'Citas hoy',      value: stats.today,     icon: CalendarDays, color: 'text-blue-600',    bg: 'bg-blue-50' },
+    { label: 'Pendientes',     value: stats.pending,   icon: Clock,        color: 'text-amber-600',   bg: 'bg-amber-50' },
+    { label: 'Completadas',    value: stats.completed, icon: CheckCircle,  color: 'text-emerald-600', bg: 'bg-emerald-50' },
+    { label: 'Ingresos est.',  value: formatPrice(stats.revenue), icon: TrendingUp, color: 'text-[#E91E8C]', bg: 'bg-[#FDF2F8]' },
+    { label: 'Clientes únicos',value: stats.clients,   icon: Users,        color: 'text-violet-600',  bg: 'bg-violet-50' },
+    { label: 'Total reservas', value: stats.total,     icon: ListOrdered,  color: 'text-[#525252]',   bg: 'bg-[#F5F0E8]' },
+  ];
 
   return (
-    <main className="min-h-screen bg-cream">
-      <header className="border-b border-black/5 bg-white">
-        <div className="container-x flex h-16 items-center justify-between">
-          <div className="font-display text-xl font-semibold">KH<span className="text-accent">.</span> Admin</div>
-          <button onClick={logout} className="inline-flex items-center gap-2 text-sm text-mute hover:text-ink transition">
-            <LogOut size={16} /> Salir
-          </button>
-        </div>
-      </header>
+    <div className="p-5 sm:p-8 space-y-7">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-[#171717]">Dashboard</h1>
+        <p className="text-sm text-[#737373] mt-0.5">Resumen del negocio · últimos 90 días</p>
+      </div>
 
-      <div className="container-x py-10">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label="Citas hoy" value={counters.todayCount} />
-          <Stat label="Pendientes" value={counters.pending} />
-          <Stat label="Próximas" value={counters.upcoming} />
-        </div>
-
-        <div className="mt-10">
-          <div className="flex items-center gap-2 text-sm font-medium"><CalendarDays size={16} /> Calendario</div>
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
-            {days.map((d) => {
-              const active = isSameDay(d, selectedDay);
-              const count = bookings.filter((b) => isSameDay(new Date(b.start_at), d)).length;
-              return (
-                <button
-                  key={d.toISOString()}
-                  onClick={() => setSelectedDay(d)}
-                  className={cn(
-                    'min-w-[88px] rounded-xl px-3 py-3 text-center ring-1 transition',
-                    active ? 'bg-ink text-white ring-ink' : 'bg-white text-ink ring-black/10 hover:-translate-y-0.5'
-                  )}
-                >
-                  <div className="text-[10px] uppercase opacity-70">{format(d, 'EEE')}</div>
-                  <div className="text-lg font-semibold">{format(d, 'd MMM')}</div>
-                  <div className="text-[10px] opacity-70">{count} {count === 1 ? 'cita' : 'citas'}</div>
-                </button>
-              );
-            })}
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        {kpis.map(({ label, value, icon: Icon, color, bg }) => (
+          <div key={label} className="rounded-2xl bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.07)] ring-1 ring-black/[0.05]">
+            <div className={cn('mb-3 grid h-9 w-9 place-items-center rounded-xl', bg)}>
+              <Icon size={17} className={color} />
+            </div>
+            <div className="text-2xl font-bold text-[#171717]">{value}</div>
+            <div className="text-xs text-[#a3a3a3] mt-0.5">{label}</div>
           </div>
+        ))}
+      </div>
+
+      {/* Two columns */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Próximas citas */}
+        <div className="rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.07)] ring-1 ring-black/[0.05]">
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="font-semibold text-[#171717]">Próximas citas</h2>
+            <Link href="/admin/calendario" className="text-xs font-medium text-[#E91E8C] hover:underline">
+              Ver calendario →
+            </Link>
+          </div>
+
+          {upcoming.length === 0 ? (
+            <div className="py-10 text-center text-sm text-[#a3a3a3]">
+              <CalendarDays size={28} className="mx-auto mb-2 opacity-30" />
+              No hay próximas citas
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {upcoming.map(b => (
+                <li key={b.id} className="flex items-start gap-3 rounded-xl p-3 hover:bg-[#F5F0E8] transition-colors">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E91E8C]/10 text-sm font-bold text-[#E91E8C]">
+                    {b.customer_name[0].toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-[#171717] truncate">{b.customer_name}</div>
+                    <div className="text-xs text-[#737373] truncate">
+                      {b.service_name}{b.dog_name ? ` · ${b.dog_name}` : ''}
+                    </div>
+                    <div className="text-xs text-[#a3a3a3] mt-0.5">
+                      {format(parseISO(b.start_at), "d MMM · HH:mm", { locale: es })}
+                    </div>
+                  </div>
+                  <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1', STATUS_STYLE[b.status])}>
+                    {STATUS_LABEL[b.status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        <div className="mt-8 space-y-3">
-          {dayBookings.length === 0 ? (
-            <div className="card p-8 text-center text-sm text-mute">No hay citas este día.</div>
+        {/* Servicios más solicitados */}
+        <div className="rounded-2xl bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.07)] ring-1 ring-black/[0.05]">
+          <h2 className="font-semibold text-[#171717] mb-5">Servicios más solicitados</h2>
+          {topServices.length === 0 ? (
+            <p className="py-10 text-center text-sm text-[#a3a3a3]">Sin datos aún</p>
           ) : (
-            dayBookings.map((b) => (
-              <div key={b.id} className="card p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-display text-xl font-semibold">{formatTime(new Date(b.start_at))}</span>
-                      <span className="text-sm text-mute">→ {formatTime(new Date(b.end_at))}</span>
-                      <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', STATUS_COLOR[b.status])}>
-                        {STATUS_LABEL[b.status]}
-                      </span>
-                    </div>
-                    <div className="mt-2 font-medium">{b.service_name} · {formatPrice(Number(b.price_from))}</div>
-                    <div className="mt-3 grid gap-1 text-sm text-mute sm:grid-cols-2">
-                      <span><b className="text-ink">{b.customer_name}</b></span>
-                      {b.dog_name && <span className="inline-flex items-center gap-1.5"><Dog size={14} /> {b.dog_name}{b.dog_breed ? ` · ${b.dog_breed}` : ''}</span>}
-                      <a href={`tel:${b.customer_phone}`} className="inline-flex items-center gap-1.5 hover:text-ink"><Phone size={14} /> {b.customer_phone}</a>
-                      <a href={`mailto:${b.customer_email}`} className="inline-flex items-center gap-1.5 hover:text-ink"><Mail size={14} /> {b.customer_email}</a>
-                    </div>
-                    {b.notes && <p className="mt-3 rounded-lg bg-cream p-3 text-sm">{b.notes}</p>}
+            <ul className="space-y-4">
+              {topServices.map(({ name, count, pct }) => (
+                <li key={name}>
+                  <div className="flex justify-between text-sm mb-1.5">
+                    <span className="font-medium text-[#171717]">{name}</span>
+                    <span className="text-[#a3a3a3]">{count} reserva{count !== 1 ? 's' : ''}</span>
                   </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <select
-                      value={b.status}
-                      onChange={(e) => updateStatus(b.id, e.target.value as AdminBooking['status'])}
-                      className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-                    >
-                      <option value="pending">Pendiente</option>
-                      <option value="confirmed">Confirmada</option>
-                      <option value="completed">Completada</option>
-                      <option value="cancelled">Cancelada</option>
-                    </select>
-                    <button onClick={() => remove(b.id)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition">
-                      <Trash2 size={14} /> Eliminar
-                    </button>
+                  <div className="h-2 rounded-full bg-[#F5F0E8] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#E91E8C] transition-all duration-500"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
-                </div>
-              </div>
-            ))
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>
-    </main>
-  );
-}
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="card p-6">
-      <div className="text-sm text-mute">{label}</div>
-      <div className="mt-2 font-display text-4xl font-semibold">{value}</div>
+      {/* Shortcuts */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {[
+          { href: '/admin/calendario', icon: '📅', label: 'Ver calendario' },
+          { href: '/admin/reservas',   icon: '📋', label: 'Todas las reservas' },
+          { href: '/admin/nueva',      icon: '➕', label: 'Nueva reserva' },
+          { href: '/',                 icon: '🌐', label: 'Ir a la web' },
+        ].map(s => (
+          <Link
+            key={s.href}
+            href={s.href}
+            className="flex items-center gap-3 rounded-2xl bg-white p-5 text-sm font-medium text-[#525252]
+                       shadow-[0_2px_8px_rgba(0,0,0,0.07)] ring-1 ring-black/[0.05]
+                       hover:-translate-y-0.5 hover:text-[#171717] hover:shadow-md
+                       transition-all duration-200"
+          >
+            <span className="text-xl">{s.icon}</span>
+            {s.label}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }
