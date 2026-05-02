@@ -1,43 +1,77 @@
 import Link from 'next/link';
-import { Clock, ArrowRight } from 'lucide-react';
+import { Clock, ArrowUpRight } from 'lucide-react';
 import { SERVICES } from '@/lib/services';
 import { formatPrice } from '@/lib/utils';
 import { Reveal } from '../Reveal';
 
+const ICONS: Record<string, string> = {
+  bano:       '🚿',
+  corte:      '✂️',
+  completa:   '⭐',
+  stripping:  '🪮',
+  deslanado:  '🌬️',
+  'unas-oidos': '💅',
+};
+
 export function Services() {
   return (
-    <section id="servicios" className="bg-white py-20 sm:py-28">
+    <section id="servicios" className="bg-white py-24 sm:py-32">
       <div className="container-x">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <p className="text-sm font-medium uppercase tracking-wider text-accent">Servicios</p>
-              <h2 className="mt-3 font-display text-3xl font-semibold sm:text-5xl">Cada servicio, un resultado claro.</h2>
+              <span className="label">Servicios</span>
+              <h2
+                className="mt-4 text-[clamp(2rem,4vw,3.5rem)] font-bold leading-[1.1] tracking-tight"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Cada servicio,<br />un resultado claro.
+              </h2>
             </div>
-            <Link href="/reservar" className="text-sm font-medium text-ink hover:text-accent transition">
-              Ver disponibilidad →
+            <Link
+              href="/reservar"
+              className="group flex items-center gap-2 text-sm font-semibold text-accent
+                         hover:underline underline-offset-4 transition"
+            >
+              Ver disponibilidad
+              <ArrowUpRight size={16} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Link>
           </div>
         </Reveal>
 
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SERVICES.map((s, i) => (
-            <Reveal key={s.id} delay={i * 60}>
+            <Reveal key={s.id} delay={i * 55}>
               <Link
                 href={`/reservar?service=${s.id}`}
-                className="card group block h-full p-7 transition-all duration-300 ease-smooth hover:-translate-y-1 hover:shadow-lg"
+                className="group block rounded-2xl border border-black/[0.07] bg-white p-7
+                           transition-all duration-300 hover:-translate-y-1
+                           hover:border-accent/30 hover:shadow-[0_12px_40px_-12px_rgba(233,30,140,0.18)]"
+                style={{ transitionTimingFunction: 'cubic-bezier(0.4,0,0.2,1)' }}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="font-display text-xl font-semibold">{s.name}</h3>
-                  <ArrowRight className="text-mute transition-all duration-300 group-hover:translate-x-1 group-hover:text-accent" size={18} />
+                <div className="flex items-start justify-between gap-2 mb-4">
+                  <span className="text-2xl">{ICONS[s.id]}</span>
+                  <ArrowUpRight
+                    size={16}
+                    className="text-[#d4d4d4] transition-colors group-hover:text-accent mt-1"
+                  />
                 </div>
-                <p className="mt-2 text-accent text-sm font-medium">{s.benefit}</p>
-                <p className="mt-3 text-sm text-mute">{s.description}</p>
+                <h3
+                  className="text-lg font-semibold"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {s.name}
+                </h3>
+                <p className="mt-1 text-sm font-medium text-accent">{s.benefit}</p>
+                <p className="mt-2.5 text-sm text-[#737373] leading-relaxed">{s.description}</p>
                 <div className="mt-6 flex items-center justify-between border-t border-black/5 pt-5">
-                  <span className="inline-flex items-center gap-1.5 text-sm text-mute">
-                    <Clock size={14} /> {s.duration} min
+                  <span className="inline-flex items-center gap-1.5 text-sm text-[#a3a3a3]">
+                    <Clock size={13} />
+                    {s.duration} min
                   </span>
-                  <span className="text-sm font-semibold">desde {formatPrice(s.priceFrom)}</span>
+                  <span className="text-sm font-bold text-[#171717]">
+                    desde {formatPrice(s.priceFrom)}
+                  </span>
                 </div>
               </Link>
             </Reveal>
@@ -45,8 +79,9 @@ export function Services() {
         </div>
 
         <Reveal>
-          <p className="mt-10 text-center text-sm text-mute">
-            Especialistas en <b className="text-ink">caniche</b>, <b className="text-ink">bichón maltés</b>, <b className="text-ink">yorkshire</b> y razas de <b className="text-ink">pelo largo</b>.
+          <p className="mt-10 text-center text-sm text-[#a3a3a3]">
+            El precio final depende del tamaño y estado del pelaje de tu perro.
+            Consúltanos sin compromiso.
           </p>
         </Reveal>
       </div>

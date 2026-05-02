@@ -1,24 +1,24 @@
 import { Star, Heart, ShieldCheck, Sparkles } from 'lucide-react';
 
 const items = [
-  { icon: Star, label: '4.9★ en Google', sub: 'más de 300 reseñas' },
-  { icon: Heart, label: 'Trato cercano', sub: 'sin estrés para tu perro' },
-  { icon: ShieldCheck, label: 'Profesionales', sub: 'años de experiencia' },
-  { icon: Sparkles, label: 'LGBTQ+ friendly', sub: 'liderado por mujeres' }
+  { icon: Star,        label: '4.9★ en Google',    sub: '+300 reseñas verificadas' },
+  { icon: Heart,       label: 'Sin estrés',         sub: 'Tu perro tranquilo siempre' },
+  { icon: ShieldCheck, label: 'Profesionales',      sub: 'Años de experiencia real' },
+  { icon: Sparkles,    label: 'LGBTQ+ friendly',    sub: 'Liderado por mujeres' },
 ];
 
 export function SocialProof() {
   return (
-    <section className="border-y border-black/5 bg-white/60">
-      <div className="container-x grid grid-cols-2 gap-6 py-10 sm:grid-cols-4">
+    <section className="bg-white border-y border-black/[0.06]">
+      <div className="container-x grid grid-cols-2 gap-px bg-black/[0.06] sm:grid-cols-4">
         {items.map(({ icon: Icon, label, sub }) => (
-          <div key={label} className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-full bg-accent-soft text-accent">
+          <div key={label} className="flex items-center gap-3.5 bg-white px-6 py-7">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FDF2F8] text-accent">
               <Icon size={18} />
             </div>
             <div>
-              <div className="text-sm font-semibold">{label}</div>
-              <div className="text-xs text-mute">{sub}</div>
+              <div className="text-sm font-semibold text-[#171717]">{label}</div>
+              <div className="text-xs text-[#737373] mt-0.5">{sub}</div>
             </div>
           </div>
         ))}
